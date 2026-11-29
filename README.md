@@ -97,9 +97,18 @@ To validate the new 4-view avatar flow locally:
 2. Install backend dependencies with `python -m pip install -r backend/requirements.txt`
 3. Push the schema with `npm run db:push`
 4. Set `AVATAR_PIPELINE_URL=http://127.0.0.1:8000` in `.env`
-5. Start the Python service with `npm run backend:dev`
-6. Start Next.js with `npm run dev`
-7. Open `/avatar` and complete the upload -> process -> preview flow
+5. If the backend uses `AVATAR_PIPELINE_TOKEN`, set the same token in both the frontend and backend environments
+6. Start the Python service with `npm run backend:dev`
+7. Start Next.js with `npm run dev`
+8. Open `/avatar` and complete the upload -> process -> preview flow
+
+## Avatar Processing and Storage
+
+- Uploads require a signed-in user and four images: `front`, `back`, `left`, and `right`. Each image must be 10 MB or smaller.
+- Images are stored in the private Supabase `avatars` bucket. Avatar session records keep storage paths rather than expiring signed URLs; the app creates fresh signed URLs when images are needed. Legacy Supabase signed URLs are also resolved back to their storage paths.
+- The frontend calls the Python service at `AVATAR_PIPELINE_URL` when configured. If it is unset or unavailable, avatar processing uses the built-in fallback pipeline.
+- Set `AVATAR_PIPELINE_TOKEN` on both services to require Bearer-token authentication for the Python service.
+- The current Python pipeline is a baseline for segmentation, alignment, and estimated measurements; SAM 3 segmentation and higher-fidelity model exports are not implemented yet. See [backend/README.md](./backend/README.md) for its API and current stages.
 
 ## Release
 

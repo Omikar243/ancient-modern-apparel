@@ -1,31 +1,45 @@
 # Avatar Backend
 
-This folder holds the separate GPU-oriented Python service for the avatar pipeline. The current Next.js app is the orchestration layer; this service is intended to be deployed independently once GPU infrastructure is available.
+This folder contains the optional FastAPI service used by the Next.js avatar flow. It currently provides a lightweight baseline pipeline; it does not require GPU infrastructure.
 
-## Development milestones
+## Run locally
 
-1. Phase 1: build the upload UI and preprocessing
-2. Phase 2: add SAM 3 segmentation and background removal
-3. Phase 3: implement a baseline 4-view reconstruction model
-4. Phase 4: train on MVHumanNet
-5. Phase 5: add 2K2K-style detail refinement and use the dataset
-6. Phase 6: use THuman2.0 for clothing-focused realism
-7. Phase 7: texture baking and mesh export
-8. Phase 8: browser 3D preview and deployment
+From the repository root:
 
-## Dataset roadmap
+```bash
+python -m pip install -r backend/requirements.txt
+npm run backend:dev
+```
 
-- `MVHumanNet`: primary dataset for multi-view fusion, masks, cameras, keypoints, and SMPL/SMPLX supervision
-- `2K2K`: later detail refinement for normals, depth, folds, and higher-frequency geometry
-- `THuman2.0`: later clothing-aware realism and texture improvement
+The service listens on `http://127.0.0.1:8000`. Configure the frontend with `AVATAR_PIPELINE_URL=http://127.0.0.1:8000`. If `AVATAR_PIPELINE_TOKEN` is set on the backend, set the same value in the frontend so it can send the required Bearer token.
 
-## Runtime contract
+`GET /health` reports whether the service is running and whether token protection is enabled.
 
-The production Python service should expose an `/avatar/process` endpoint that accepts:
+## Processing API
 
-- `sessionId`
-- `userId`
-- ordered `front/back/left/right` image URLs
-- `pipelineVersion`
+`POST /avatar/process` accepts JSON containing:
 
-The service should return terminal status, warnings, coarse measurements, optional SMPL params, and artifact URLs.
+```json
+{
+  "sessionId": "session-id",
+  "userId": "user-id",
+  "views": {
+    "front": "https://example.com/front.jpg",
+    "back": "https://example.com/back.jpg",
+    "left": "https://example.com/left.jpg",
+    "right": "https://example.com/right.jpg"
+  },
+  "pipelineVersion": "phase1-smpl-baseline"
+}
+```
+
+The view URLs must be accessible to the service; the frontend supplies temporary Supabase signed URLs. When token protection is enabled, include `Authorization: Bearer <token>`.
+
+The response includes completion status, warnings, estimated measurements, normalized-view and mask image data URLs, and placeholder SMPL metadata. The frontend persists returned images in the private Supabase bucket and stores their paths so it can generate fresh signed URLs later.
+
+## Current pipeline
+
+1. **Segmentation:** estimates the background from image corners and creates a lightweight foreground mask. SAM 3 integration is still planned.
+2. **Alignment:** crops and centers each view on a transparent 768x1024 canvas.
+3. **Reconstruction:** estimates measurements from the front and left silhouettes and returns placeholder SMPL metadata.
+4. **Texture/output:** returns normalized views and masks. Texture baking and higher-fidelity mesh exports are not implemented yet.
