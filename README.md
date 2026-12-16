@@ -81,6 +81,16 @@ Existing users can still sign in with their email and password. Social providers
 automatically attached to an existing account with the same email. A separate, authenticated
 account-linking flow is needed before offering that behavior.
 
+After successful Google or GitHub sign-in, the server mirrors app user ID, name,
+email, email-verification status, and update time into the existing Supabase
+`public.user` table. Keep RLS enabled and remove `anon` and `authenticated`
+grants from that table; only the server's Supabase service role writes profiles.
+Sign-in and sessions remain in Turso. No provider tokens, passwords, gender, or
+dates of birth are mirrored. The sync matches by app user ID, not email; it
+does not overwrite a legacy row with a different ID. A failed sync does not
+lock users out and retries on the next successful OAuth sign-in.
+
+
 
 ## Project Structure
 

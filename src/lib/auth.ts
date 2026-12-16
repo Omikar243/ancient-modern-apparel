@@ -1,4 +1,6 @@
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
+import { shouldSyncOAuthProfile, syncOAuthProfileToSupabase } from "@/lib/supabase-oauth-profile";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import { bearer } from "better-auth/plugins";
@@ -102,6 +104,13 @@ export const auth = betterAuth({
   plugins: [bearer()],
   telemetry: {
     enabled: false,
+  },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (!shouldSyncOAuthProfile(ctx.path, ctx.params?.id)) return;
+      const signedInUser = ctx.context.newSession?.user;
+      if (signedInUser) await syncOAuthProfileToSupabase(signedInUser);
+    }),
   },
   databaseHooks: {
     user: {
