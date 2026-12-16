@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { SocialSignIn } from "@/components/auth/SocialSignIn";
+import type { OAuthProvider } from "@/lib/oauth-provider-config";
 import { useRouter, useSearchParams } from "next/navigation";
+import { safePostAuthPath } from "@/lib/post-auth-redirect";
 import { authClient, clearClientAuthState, hydrateBearerTokenFromServer } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +58,7 @@ function getAuthErrorMessage(error: unknown) {
   return "Login failed. Please try again.";
 }
 
-export const LoginForm = () => {
+export const LoginForm = ({ oauthProviders = [] }: { oauthProviders?: OAuthProvider[] }) => {
   const router = useRouter();
   const search = useSearchParams();
   const [email, setEmail] = useState("");
@@ -66,7 +69,7 @@ export const LoginForm = () => {
   const [loginSuccess, setLoginSuccess] = useState(false);
   const { refetch } = useSession();
   
-  const redirectTo = search.get("redirect") || "/";
+  const redirectTo = safePostAuthPath(search.get("redirect"));
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,6 +147,11 @@ export const LoginForm = () => {
               Sign in to your account to continue
             </CardDescription>
           </CardHeader>
+          {search.has("error") && (
+            <p role="alert" className="px-6 pb-4 text-sm text-muted-foreground">
+              Social sign-in did not complete. Try again or sign in with your existing email and password.
+            </p>
+          )}
           <form onSubmit={onSubmit} className="space-y-6">
             <CardContent className="space-y-6">
               <div className="space-y-2">
@@ -206,6 +214,11 @@ export const LoginForm = () => {
                   "Sign In"
                 )}
               </Button>
+              {oauthProviders.length > 0 && (
+                <div className="w-full">
+                  <SocialSignIn providers={oauthProviders} returnTo={redirectTo} disabled={loading || loginSuccess} />
+                </div>
+              )}
               <p className="text-center text-sm text-muted-foreground">
                 Don't have an account? <Link className="text-primary hover:underline font-medium transition-colors" href="/register">Sign up</Link>
               </p>

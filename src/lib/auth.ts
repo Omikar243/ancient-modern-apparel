@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import { bearer } from "better-auth/plugins";
+import { configuredSocialProviders } from "@/lib/oauth-provider-config";
 import {
   safeDeleteUserFromSupabaseAuth,
   safeSyncUserToSupabaseAuth,
@@ -81,6 +82,13 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "sqlite",
   }),
+  socialProviders: configuredSocialProviders(),
+  // Existing password accounts may have unverified email addresses.
+  // Do not link a provider to an existing account just by matching its email.
+  account: {
+    encryptOAuthTokens: true,
+    accountLinking: { enabled: false },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,

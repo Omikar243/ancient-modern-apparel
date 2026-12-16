@@ -62,6 +62,26 @@ BETTER_AUTH_TRUSTED_ORIGINS=https://your-primary-domain.com,https://www.your-pri
 - Separate multiple origins with commas.
 - Redeploy after changing environment variables.
 
+### Optional Google and GitHub sign-in
+
+Create a Google OAuth **Web application** and a GitHub **OAuth App**. Register the exact
+redirect URLs for the website origin used by `BETTER_AUTH_URL`:
+
+- Google: `https://ancient-modern-apparel-six.vercel.app/api/auth/callback/google`
+- GitHub: `https://ancient-modern-apparel-six.vercel.app/api/auth/callback/github`
+
+In Vercel's Production environment, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET`. Use the same production origin for
+`BETTER_AUTH_URL`. Set the secrets only in the deployment environment, never in source
+control or in `NEXT_PUBLIC_*` variables. A button appears only when its own two credentials
+are present at build time. Redeploy after configuration; do not reuse production credentials
+on arbitrary preview URLs. Use separate OAuth clients and explicit callback URLs for local tests.
+
+Existing users can still sign in with their email and password. Social providers are not
+automatically attached to an existing account with the same email. A separate, authenticated
+account-linking flow is needed before offering that behavior.
+
+
 ## Project Structure
 
 - `src/app` contains routes, pages, and API handlers
