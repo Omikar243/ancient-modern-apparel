@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { SocialSignIn } from "@/components/auth/SocialSignIn";
+import type { OAuthProvider } from "@/lib/oauth-provider-config";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -11,7 +13,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-export const RegisterForm = () => {
+export const RegisterForm = ({ oauthProviders = [] }: { oauthProviders?: OAuthProvider[] }) => {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -138,6 +140,11 @@ export const RegisterForm = () => {
             >
               {loading ? "Registering..." : "Register"}
             </Button>
+            {oauthProviders.length > 0 && (
+              <div className="w-full">
+                <SocialSignIn providers={oauthProviders} disabled={loading} />
+              </div>
+            )}
             <p className="text-center text-xs text-muted-foreground font-light">
               Already a member?{" "}
               <Link className="text-foreground font-medium border-b border-foreground/80 pb-0.5 hover:text-primary hover:border-primary transition-colors" href="/login">
