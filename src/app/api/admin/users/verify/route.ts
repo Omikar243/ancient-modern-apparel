@@ -2,17 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { user } from '@/db/schema';
 import { eq, or } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireStorefrontAdmin } from '@/lib/storefront-admin';
 
 export async function POST(request: NextRequest) {
   try {
-    // Authentication check using better-auth
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
-      return NextResponse.json({ 
-        error: 'Authentication required' 
-      }, { status: 401 });
-    }
+    const admin = await requireStorefrontAdmin(request.headers);
+    if (admin.error) return admin.error;
 
     const requestBody = await request.json();
     const { userId, email } = requestBody;
@@ -98,9 +93,9 @@ export async function POST(request: NextRequest) {
     }, { status: 200 });
 
   } catch (error) {
-    console.error('POST error:', error);
+    console.error('POST error:');
     return NextResponse.json({
-      error: 'Internal server error: ' + error
+      error: 'Internal server error'
     }, { status: 500 });
   }
 }

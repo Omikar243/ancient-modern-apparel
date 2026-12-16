@@ -1,48 +1,36 @@
 # Storefront Postgres cutover
 
-**Do not merge or activate the database until the source-backed import is verified.**
-This branch targets the existing Supabase storefront tables in `public`.
-Better Auth uses `public.user`, `public.account`, `public.session`, and `public.verification`.
-Old duplicate records in `auth.users` are not Better Auth accounts and do not contain
-the original password hashes. Leave them and Supabase Storage unchanged. Do not
-automatically link accounts by email, or request new demographic OAuth scopes.
+The selected cutover starts from the existing Supabase data without importing Turso.
+Preserve Turso physically and keep any backups secure. Old Turso-only password accounts,
+sessions, orders, designs, or avatar records are not carried over. Better Auth continues
+to use `public.user`, `public.account`, `public.session`, and `public.verification`.
+Old Supabase `auth.users` mirror rows are not Better Auth accounts and cannot substitute
+for missing credentials. Leave those rows and Supabase Storage unchanged. Do not
+automatically link by matching emails or request extra demographic OAuth scopes.
 
-1. Recover a consistent private SQLite snapshot from Turso or its backup.
-   Verify all 11 source tables are present and inventory the catalog, customer records,
-   account hashes, sessions, avatars and orders. If Turso remains unreadable, stop and
-   discuss recovery; do not treat an empty Postgres schema as a successful migration.
-   Keep snapshots encrypted, outside Git/build directories and out of logs.
-2. Back up the current Supabase database and compare against a restricted staging
-   copy. Apply `scripts/prepare-existing-supabase.sql` and
-   `scripts/secure-storefront-tables.sql` to staging. The widening preserves future
-   source precision but cannot recover precision already lost in old Supabase rows.
-   Reconcile older catalog rows by source/target provenance; the importer aborts on
-   differences, rows absent from the source, unique conflicts, missing tables, invalid
-   foreign keys, or mismatched target values. No overwrite, purge, or email merge is
-   implied. For a *new empty test database only*, initialize from
-   `drizzle/postgres/0000_postgres_baseline.sql` and the security script.
-3. On staging, run the import using a server-only, TLS-verified direct or session
-   connection. Its default is a rollback-only verification:
-   ```sh
-   node scripts/import-turso-snapshot.mjs /secure/path/turso-snapshot.db
-   STOREFRONT_IMPORT_APPROVED=yes node scripts/import-turso-snapshot.mjs /secure/path/turso-snapshot.db --commit
-   ```
-   The import preserves IDs, account password hashes, encrypted OAuth tokens,
-   verification rows and session tokens without printing row values. Validate counts
-   and test an existing controlled password account, a rejected password, a session,
-   new registration and both OAuth callbacks on staging. Keep the exact Better Auth
-   secret, cookie/domain configuration and OAuth token encryption setting during
-   production cutover; existing sessions only remain usable if original tokens and
-   compatible cookies remain valid. Verify catalog, orders, avatar ownership, Storage
-   uploads and retrieval, and explicit denial of anonymous table access.
-4. Pause source/destination writes, refresh the snapshot and backups, repeat the
-   verified schema changes and import on the reviewed target. Use separate credentials
-   for import and runtime. Grant the runtime role only the storefront tables and
-   sequences it needs. If using an RLS policy for the server role, scope that policy
-   to that role alone and verify it; do not give browser roles Row Level Security
-   exemptions or any database credentials. Review existing policies, views, security
-   definer functions and default grants before promotion.
-5. Only after passing these checks, configure Vercel Production with server-only
+1. Back up Supabase and review the listed storefront tables. Never apply the baseline
+   to this existing schema. Run `scripts/prepare-existing-supabase.sql` to widen the
+   older money and material fields, and `scripts/secure-storefront-tables.sql` to
+   close direct browser access. For a *new local test database only* start with
+   `drizzle/postgres/0000_postgres_baseline.sql`.
+2. Provision a dedicated, unprivileged PostgreSQL login called `storefront_runtime`.
+   Use `scripts/grant-storefront-runtime.sql` as the table-owning migration role.
+   It grants catalog read-only access and only the runtime account and application
+   table operations needed. An admin ID allowlist is optionally configured in
+   `STOREFRONT_ADMIN_USER_IDS`, using existing Better Auth user IDs; leave it unset
+   to keep user management disabled.
+3. Preserve any existing Supabase catalog. Only if a catalog table is empty and
+   approved for sample content, `scripts/seed-empty-catalog.sql` can initialize it
+   with demo fixtures; it never overwrites existing rows. Review any staging
+   changes before applying the same reviewed SQL in production.
+4. On staging, verify registration, a rejected password, existing Supabase-backed
+   account sign-in where applicable, a session, both configured OAuth callbacks,
+   catalog pages, order creation/history, avatar ownership, Storage uploads and
+   retrieval, and explicit denial of anonymous/private data access. Preserve the
+   production Better Auth secret, cookie/domain configuration and encrypted OAuth
+   token setting. Confirm the admin allowlist denies everyone by default.
+
+5. Only after the staging and existing Supabase checks pass, configure Vercel Production with server-only
    `SUPABASE_DB_URL` (use Supavisor transaction pooler for serverless),
    the project's trusted PEM CA as `SUPABASE_DB_CA_CERT` if required, and
    `STOREFRONT_POSTGRES_READY=yes`. Keep preview builds isolated from production data.
@@ -52,5 +40,5 @@ automatically link accounts by email, or request new demographic OAuth scopes.
    Merge only once ready, and verify the production deployment and sign-in separately.
 6. Preserve both databases and rollback access after activation. If a rollback is
    needed after new writes, pause writes first and plan reconciliation rather than
-   returning to the old deployment and silently losing newer changes. Do not remove
-   Turso rollback settings until the migration and retention window are confirmed.
+   reverting the data source and silently losing newer changes. Do not delete the
+   old database or unrelated settings as part of this cutover.
