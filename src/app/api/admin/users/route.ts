@@ -2,20 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { user } from '@/db/schema';
 import { eq, like, and, or, desc, count } from 'drizzle-orm';
-import { auth } from '@/lib/auth';
+import { requireStorefrontAdmin } from '@/lib/storefront-admin';
 
 export async function GET(request: NextRequest) {
   try {
-    // Authentication check using better-auth
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
-      return NextResponse.json({ 
-        error: 'Authentication required' 
-      }, { status: 401 });
-    }
+    const admin = await requireStorefrontAdmin(request.headers);
+    if (admin.error) return admin.error;
 
     const { searchParams } = new URL(request.url);
-    
+
     // Parse and validate pagination parameters
     const limitParam = searchParams.get('limit');
     const offsetParam = searchParams.get('offset');
@@ -27,9 +22,9 @@ export async function GET(request: NextRequest) {
     if (limitParam) {
       const parsedLimit = parseInt(limitParam);
       if (isNaN(parsedLimit) || parsedLimit < 1) {
-        return NextResponse.json({ 
+        return NextResponse.json({
           error: 'Limit must be a positive integer',
-          code: 'INVALID_LIMIT' 
+          code: 'INVALID_LIMIT'
         }, { status: 400 });
       }
       limit = Math.min(parsedLimit, 100); // max 100
@@ -38,9 +33,9 @@ export async function GET(request: NextRequest) {
     if (offsetParam) {
       const parsedOffset = parseInt(offsetParam);
       if (isNaN(parsedOffset) || parsedOffset < 0) {
-        return NextResponse.json({ 
+        return NextResponse.json({
           error: 'Offset must be a non-negative integer',
-          code: 'INVALID_OFFSET' 
+          code: 'INVALID_OFFSET'
         }, { status: 400 });
       }
       offset = parsedOffset;
@@ -108,8 +103,8 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('GET /api/admin/users error:', error);
-    return NextResponse.json({ 
-      error: 'Internal server error: ' + error 
+    return NextResponse.json({
+      error: 'Internal server error'
     }, { status: 500 });
   }
 }

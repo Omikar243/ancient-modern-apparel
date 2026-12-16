@@ -1,12 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
+import * as schema from "@/db/schema";
 import { bearer } from "better-auth/plugins";
 import { configuredSocialProviders } from "@/lib/oauth-provider-config";
-import {
-  safeDeleteUserFromSupabaseAuth,
-  safeSyncUserToSupabaseAuth,
-} from "@/lib/supabase-user-sync";
 
 function getConfiguredSiteUrl() {
   if (process.env.BETTER_AUTH_URL) {
@@ -80,7 +77,8 @@ const trustedOrigins = getTrustedOrigins(siteUrl);
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
-    provider: "sqlite",
+    provider: "pg",
+    schema,
   }),
   socialProviders: configuredSocialProviders(),
   // Existing password accounts may have unverified email addresses.
@@ -102,25 +100,6 @@ export const auth = betterAuth({
   plugins: [bearer()],
   telemetry: {
     enabled: false,
-  },
-  databaseHooks: {
-    user: {
-      create: {
-        after: async (user) => {
-          await safeSyncUserToSupabaseAuth(user);
-        },
-      },
-      update: {
-        after: async (user) => {
-          await safeSyncUserToSupabaseAuth(user);
-        },
-      },
-      delete: {
-        after: async (user) => {
-          await safeDeleteUserFromSupabaseAuth(user);
-        },
-      },
-    },
   },
 });
 

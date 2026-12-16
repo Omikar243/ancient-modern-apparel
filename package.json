@@ -8,7 +8,7 @@
         "start": "next start",
         "lint": "next lint",
         "typecheck": "tsc --noEmit",
-        "db:push": "drizzle-kit push",
+        "db:generate": "drizzle-kit generate",
         "backend:dev": "python -m uvicorn backend.service:app --reload --app-dir ."
     },
     "dependencies": {
@@ -16,7 +16,6 @@
         "@headlessui/react": "^2.2.8",
         "@heroicons/react": "^2.2.0",
         "@hookform/resolvers": "^5.1.1",
-        "@libsql/client": "^0.15.15",
         "@mediapipe/camera_utils": "^0.3.1675466862",
         "@mediapipe/tasks-vision": "^0.10.22-rc.20250304",
         "@number-flow/react": "^0.5.10",
@@ -84,6 +83,7 @@
         "motion-dom": "^12.23.12",
         "next": "^15.3.8",
         "next-themes": "^0.4.6",
+        "postgres": "^3.4.11",
         "qss": "^3.0.0",
         "react": "^19.0.0",
         "react-day-picker": "^9.8.0",
@@ -99,6 +99,7 @@
         "react-syntax-highlighter": "^15.6.1",
         "react-wrap-balancer": "^1.1.1",
         "recharts": "^3.0.2",
+        "server-only": "^0.0.1",
         "simplex-noise": "^4.0.3",
         "sonner": "^2.0.7",
         "stripe": "^18.5.0",

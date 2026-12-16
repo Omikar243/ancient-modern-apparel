@@ -1,41 +1,41 @@
-import { drizzle } from 'drizzle-orm/libsql';
-import { createClient } from '@libsql/client';
+import 'server-only';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import * as schema from '@/db/schema';
 
-let _db: ReturnType<typeof drizzle> | null = null;
+type StoreDatabase = PostgresJsDatabase<typeof schema>;
+let database: StoreDatabase | undefined;
 
-function getDb() {
-  if (!_db) {
-    const url = process.env.TURSO_CONNECTION_URL;
-    const authToken = process.env.TURSO_AUTH_TOKEN;
-    
-    if (!url || !authToken) {
-      console.warn('Missing TURSO_CONNECTION_URL or TURSO_AUTH_TOKEN environment variables');
-      // Return a mock db to prevent build failures - actual usage will fail at runtime
-      throw new Error('Database not configured. Please set TURSO_CONNECTION_URL and TURSO_AUTH_TOKEN environment variables.');
+function getDb(): StoreDatabase {
+  if (!database) {
+    if (process.env.VERCEL && process.env.STOREFRONT_POSTGRES_READY !== 'yes') {
+      throw new Error('Storefront database cutover has not been enabled in this deployment.');
     }
-    
-    const client = createClient({
-      url,
-      authToken,
-    });
-    
-    _db = drizzle(client, { schema });
+    const url = process.env.SUPABASE_DB_URL;
+    if (!url) throw new Error('Server database is not configured: set SUPABASE_DB_URL.');
+
+    // Supabase transaction pooling does not support named prepared statements.
+    // postgres.js requires TLS unless explicitly opting in for a local-only test.
+    const endpoint = new URL(url);
+    const ca = process.env.SUPABASE_DB_CA_CERT?.replace(/\\n/g, '\n');
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
+    database = drizzle(postgres(url, {
+      ssl: local ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+      prepare: false,
+      max: 1,
+      idle_timeout: 20,
+      connect_timeout: 10,
+    }), { schema });
   }
-  
-  return _db;
+  return database;
 }
 
-export const db = new Proxy({} as ReturnType<typeof drizzle>, {
-  get(_, prop) {
-    const dbInstance = getDb();
-    const value = dbInstance[prop as keyof ReturnType<typeof drizzle>];
-    // Ensure execute method is properly forwarded
-    if (prop === 'execute' && typeof value === 'function') {
-      return value.bind(dbInstance);
-    }
-    return value;
-  }
-}) as ReturnType<typeof drizzle>;
+export const db = new Proxy({} as StoreDatabase, {
+  get(_, property) {
+    const target = getDb();
+    const value = Reflect.get(target, property);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+});
 
 export type Database = typeof db;

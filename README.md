@@ -8,15 +8,15 @@ Ancient Modern Apparel is a Next.js fashion-tech prototype that blends tradition
 - Authentication flows built with Better Auth
 - A garment catalog with product detail and cart flows
 - Avatar creation and body-scan style upload flows for 3D preview experiences
-- API routes for garments, avatars, designs, and supporting debug/seed utilities
-- Turso + Drizzle database integration for app data and seed content
+- API routes for garments, avatars, designs, and orders
+- Supabase Postgres + Drizzle database integration for app data
 
 ## Tech Stack
 
 - Next.js 15 with the App Router
 - React 19 and TypeScript
 - Tailwind CSS 4
-- Drizzle ORM with Turso
+- Drizzle ORM with Supabase Postgres
 - Better Auth for sessions and login
 - Three.js / React Three Fiber for 3D experiences
 - Supabase for hosted asset integrations
@@ -33,20 +33,24 @@ npm install
 
 ```env
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
-TURSO_CONNECTION_URL=
-TURSO_AUTH_TOKEN=
+SUPABASE_DB_URL=postgresql://postgres@127.0.0.1:5432/storefront_test
+BETTER_AUTH_SECRET=
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 ```
 
-3. Start the development server:
+3. Initialize a disposable Postgres database by applying
+`drizzle/postgres/0000_postgres_baseline.sql` and `scripts/secure-storefront-tables.sql`.
+Never apply the baseline to an existing project. See the [cutover checklist](docs/supabase-cutover.md).
+
+4. Start the development server:
 
 ```bash
 npm run dev
 ```
 
-4. Open `http://localhost:3000`
+5. Open `http://localhost:3000`
 
 ### Production Auth Environment (Vercel)
 
@@ -106,7 +110,7 @@ This repository is currently centered on proving the end-to-end concept:
 - `npm run start` runs the production server
 - `npm run lint` runs linting
 - `npm run typecheck` runs TypeScript checking
-- `npm run db:push` pushes the current Drizzle schema to Turso
+- `npm run db:generate` generates Postgres migrations without changing a running database
 - `npm run backend:dev` starts the local Python avatar pipeline service
 
 ## Avatar Local Validation
